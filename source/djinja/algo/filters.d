@@ -12,31 +12,26 @@
 
 module djinja.algo.filters;
 
-private
-{
+private {
     import djinja.algo.wrapper;
     import djinja.uninode;
+    import uninode.node;
 }
 
-
-Function[string] globalFilters()
-{
-    return cast(immutable)
-        [
-            "default": wrapper!defaultVal,
-            "d":       wrapper!defaultVal,
-            "escape":  wrapper!escape,
-            "e":       wrapper!escape,
-            "upper":   wrapper!upper,
-            "sort":    wrapper!sort,
-            "keys":    wrapper!keys,
-        ];
+Function[string] globalFilters() {
+    return cast(immutable)[
+        "default": wrapper!defaultVal,
+        "d": wrapper!defaultVal,
+        "escape": wrapper!escape,
+        "e": wrapper!escape,
+        "upper": wrapper!upper,
+        "sort": wrapper!sort,
+        "keys": wrapper!keys,
+    ];
 }
 
-
-UniNode defaultVal(UniNode value, UniNode default_value = UniNode(""), bool boolean = false)
-{
-    if (value.kind == UniNode.Kind.nil)
+UniNode defaultVal(UniNode value, UniNode default_value = UniNode(""), bool boolean = false) {
+    if (value.tag == UniNode.Tag.nil)
         return default_value;
 
     if (!boolean)
@@ -49,67 +44,69 @@ UniNode defaultVal(UniNode value, UniNode default_value = UniNode(""), bool bool
     return value;
 }
 
-
-string escape(string s)
-{
+string escape(string s) {
     import std.array : appender;
 
     auto w = appender!string;
     w.reserve(s.length);
 
-    foreach (char ch; s)
-        switch (ch)
-        {
-            case '&':  w.put("&amp;");  break;
-            case '\"': w.put("&quot;"); break;
-            case '\'': w.put("&apos;"); break;
-            case '<':  w.put("&lt;");   break;
-            case '>':  w.put("&gt;");   break;
-            default:   w.put(ch);       break;
-        }
+    foreach (char ch; s) switch (ch) {
+    case '&':
+        w.put("&amp;");
+        break;
+    case '\"':
+        w.put("&quot;");
+        break;
+    case '\'':
+        w.put("&apos;");
+        break;
+    case '<':
+        w.put("&lt;");
+        break;
+    case '>':
+        w.put("&gt;");
+        break;
+    default:
+        w.put(ch);
+        break;
+    }
 
     return w.data;
 }
 
-
-string upper(string str)
-{
+string upper(string str) {
     import std.uni : toUpper;
+
     return str.toUpper;
 }
 
-
-UniNode sort(UniNode value)
-{
+UniNode sort(UniNode value) {
     import std.algorithm : sort;
 
-    switch (value.kind) with (UniNode.Kind)
-    {
-        case array:
-            auto arr = value.get!(UniNode[]);
-            sort!((a, b) => a.getAsString < b.getAsString)(arr);
-            return UniNode(arr);
+    switch (value.tag) {
+    case UniNode.Tag.sequence:
+        auto arr = value.get!(UniNode[]);
+        sort!((a, b) => a.getAsString < b.getAsString)(arr);
+        return UniNode(arr);
 
-        case object:
-            UniNode[] arr;
-            foreach (string key, val; value)
-                arr ~= UniNode([UniNode(key), val]);
-            sort!"a[0].get!string < b[0].get!string"(arr);
-            return UniNode(arr);
+    case UniNode.Tag.mapping:
+        UniNode[] arr;
+        foreach (string key, val; value.getMapping())
+            arr ~= UniNode([UniNode(key), val]);
+        sort!"a[0].get!string < b[0].get!string"(arr);
+        return UniNode(arr);
 
-        default:
-            return value;
+    default:
+        return value;
     }
 }
 
-
-UniNode keys(UniNode value)
-{
-    if (value.kind != UniNode.Kind.object)
+UniNode keys(UniNode value) {
+    if (value.tag != UniNode.Tag.mapping)
         return UniNode(null);
 
     UniNode[] arr;
-    foreach (string key, val; value)
+    foreach (string key, val; value.getMapping())
         arr ~= UniNode(key);
     return UniNode(arr);
 }

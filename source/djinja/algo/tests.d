@@ -12,51 +12,37 @@
 
 module djinja.algo.tests;
 
-private
-{
+private {
     import djinja.algo.wrapper;
     import djinja.uninode;
 }
 
-
-Function[string] globalTests()
-{
-    return cast(immutable)
-        [
-            "defined":   wrapper!defined,
-            "undefined": wrapper!undefined,
-            "number":    wrapper!number,
-            "list":      wrapper!list,
-            "dict":      wrapper!dict,
-        ];
+Function[string] globalTests() {
+    return cast(immutable)[
+        "defined": wrapper!defined,
+        "undefined": wrapper!undefined,
+        "number": wrapper!number,
+        "list": wrapper!list,
+        "dict": wrapper!dict,
+    ];
 }
 
-
-bool defined(UniNode value)
-{
-    return value.kind != UniNode.Kind.nil;
+bool defined(UniNode value) {
+    return value.tag != UniNode.Tag.nil;
 }
 
-
-bool undefined(UniNode value)
-{
-    return value.kind == UniNode.Kind.nil;
+bool undefined(UniNode value) {
+    return value.tag == UniNode.Tag.nil;
 }
 
-
-bool number(UniNode value)
-{
+bool number(UniNode value) {
     return value.isNumericNode;
 }
 
-
-bool list(UniNode value)
-{
-    return value.kind == UniNode.Kind.array;
+bool list(UniNode value) {
+    return value.tag == UniNode.Tag.sequence;
 }
 
-
-bool dict(UniNode value)
-{
-    return value.kind == UniNode.Kind.object;
+bool dict(UniNode value) {
+    return value.tag == UniNode.Tag.mapping;
 }

@@ -12,8 +12,7 @@
 
 module djinja.algo.wrapper;
 
-private
-{
+private {
     import std.algorithm : min;
     import std.format : fmt = format;
     import std.functional : toDelegate;
@@ -23,71 +22,59 @@ private
 
     import djinja.exception : assertJinja = assertJinjaException;
     import djinja.uninode;
-}
 
+    import uninode.node;
+}
 
 alias Function = UniNode delegate(UniNode);
 
-
-template wrapper(alias F)
-    if (isSomeFunction!F)
-{
+template wrapper(alias F) if (isSomeFunction!F) {
     alias ParameterIdents = ParameterIdentifierTuple!F;
     alias ParameterTypes = Parameters!F;
     alias ParameterDefs = ParameterDefaults!F;
     alias RT = ReturnType!F;
     alias PT = Tuple!ParameterTypes;
 
-
-    Function wrapper()
-    {
-        UniNode func (UniNode params)
-        {
-            assertJinja(params.kind == UniNode.Kind.object, "Non object params");
+    Function wrapper() {
+        UniNode func(UniNode params) {
+            assertJinja(params.canMapping, "Non object params");
             assertJinja(cast(bool)("varargs" in params), "Missing varargs in params");
             assertJinja(cast(bool)("kwargs" in params), "Missing kwargs in params");
 
             bool[string] filled;
             PT args;
 
-            foreach(i, def; ParameterDefs)
-            {
-                alias key = ParameterIdents[i];
-                static if (key == "varargs")
-                    args[i] = UniNode.emptyArray;
-                else static if (key == "kwargs")
-                    args[i] = UniNode.emptyObject;
+            static foreach (i, def; ParameterDefs) {
+                static if (ParameterIdents[i] == "varargs")
+                    args[i] = UniNode.emptySequence;
+                else static if (ParameterIdents[i] == "kwargs")
+                    args[i] = UniNode.emptyMapping;
                 else static if (!is(def == void))
                     args[i] = def;
                 else
-                    filled[key] = false;
+                    filled[ParameterIdents[i]] = false;
             }
 
-            void fillArg(size_t idx, PType)(string key, UniNode val)
-            {
+            void fillArg(size_t idx, PType)(string key, UniNode val) {
                 // TODO toBoolType, toStringType
                 try
                     args[idx] = val.deserialize!PType;
-                catch
-                    assertJinja(0, "Can't deserialize param `%s` from `%s` to `%s` in function `%s`"
-                                            .fmt(key, val.kind, PType.stringof, fullyQualifiedName!F));
+                catch (Exception e)
+                    assertJinja(0, "Can't deserialize param `%s` from `%s` to `%s` in function `%s`: %s".fmt(key,
+                            val.tag, PType.stringof, fullyQualifiedName!F, e.msg));
             }
 
-            UniNode varargs = UniNode.emptyArray;
-            UniNode kwargs = UniNode.emptyObject;
+            UniNode varargs = UniNode();
+            UniNode kwargs = UniNode();
 
             bool isVarargs = false;
             int varargsFilled = 0;
-            static foreach (int i; 0 .. PT.length)
-            {
-                static if (ParameterIdents[i] == "varargs" || ParameterIdents[i] == "kwargs")
-                {
+            static foreach (int i; 0 .. PT.length) {
+                static if (ParameterIdents[i] == "varargs" || ParameterIdents[i] == "kwargs") {
                     isVarargs = true;
                 }
-                if (params["varargs"].length > i)
-                {
-                    if (!isVarargs)
-                    {
+                if (params["varargs"].length > i) {
+                    if (!isVarargs) {
                         fillArg!(i, ParameterTypes[i])(ParameterIdents[i], params["varargs"][i]);
                         filled[ParameterIdents[i]] = true;
                     }
@@ -98,29 +85,25 @@ template wrapper(alias F)
             }
             // Filled missed varargs
             if (varargsFilled < params["varargs"].length)
-                foreach(i; varargsFilled .. params["varargs"].length)
+                foreach (i; varargsFilled .. params["varargs"].length)
                     varargs ~= params["varargs"][i];
 
             bool[string] kwargsFilled;
-            static foreach(i, key; ParameterIdents)
-            {
-                if (key in params["kwargs"])
-                {
+            static foreach (i, key; ParameterIdents) {
+                if (key in params["kwargs"]) {
                     fillArg!(i, ParameterTypes[i])(key, params["kwargs"][key]);
                     filled[ParameterIdents[i]] = true;
                     kwargsFilled[key] = true;
                 }
             }
             // Filled missed kwargs
-            foreach (string key, ref UniNode val; params["kwargs"])
-            {
+            foreach (string key, ref UniNode val; params["kwargs"]) {
                 if (key !in kwargsFilled)
                     kwargs[key] = val;
             }
 
             // Fill varargs/kwargs
-            foreach(i, key; ParameterIdents)
-            {
+            foreach (i, key; ParameterIdents) {
                 static if (key == "varargs")
                     args[i] = varargs;
                 else static if (key == "kwargs")
@@ -128,20 +111,18 @@ template wrapper(alias F)
             }
 
             string[] missedArgs = [];
-            foreach(key, val; filled)
+            foreach (key, val; filled)
                 if (!val)
                     missedArgs ~= key;
 
             if (missedArgs.length)
                 assertJinja(0, "Missed values for args `%s`".fmt(missedArgs.join(", ")));
 
-            static if (is (RT == void))
-            {
+            static if (is(RT == void)) {
                 F(args.expand);
                 return UniNode(null);
             }
-            else
-            {
+            else {
                 auto ret = F(args.expand);
                 return ret.serialize!RT;
             }

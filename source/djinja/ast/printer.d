@@ -12,55 +12,44 @@
 
 module djinja.ast.printer;
 
-private
-{
+private {
     import djinja.ast.node;
     import djinja.ast.visitor;
 }
 
+class NullVisitor : IVisitor {
+    static foreach (NT; NodeTypes) {
+        void visit(NT node) {
+            import std.stdio : wl = writeln;
 
-class NullVisitor : IVisitor
-{
-    static foreach(NT; NodeTypes)
-    {
-        void visit(NT node)
-        {
-            import std.stdio: wl = writeln;
             wl("# ", NT.stringof, " #");
         }
     }
 }
 
-
-class Printer : NullVisitor
-{
-    import std.stdio: wl = writeln, w = write;
-    import std.format: fmt = format;
+class Printer : NullVisitor {
+    import std.stdio : wl = writeln, w = write;
+    import std.format : fmt = format;
 
     uint _tab = 0;
 
-    override void visit(StmtBlockNode node)
-    {
-        print("Statement Block:"); 
+    override void visit(StmtBlockNode node) {
+        print("Statement Block:");
         _tab++;
-        foreach(ch; node.children)
-        {
+        foreach (ch; node.children) {
             ch.accept(this);
         }
         _tab--;
     }
 
-
-    override void visit(TemplateNode node)
-    {
+    override void visit(TemplateNode node) {
         print("Template:");
 
         _tab++;
 
         if (!node.blocks.length)
             print("Blocks: NONE");
-        else
-        {
+        else {
             print("Blocks:");
             _tab++;
             foreach (key, block; node.blocks)
@@ -71,76 +60,65 @@ class Printer : NullVisitor
         print("Statements:");
         _tab++;
         if (!node.stmt.isNull)
-            node.stmt.accept(this);
+            node.stmt.get().accept(this);
         _tab--;
 
         _tab--;
     }
 
-
-    override void visit(BlockNode node)
-    {
+    override void visit(BlockNode node) {
         print("Block: %s".fmt(node.name));
         _tab++;
         if (!node.stmt.isNull)
-            node.stmt.accept(this);
+            node.stmt.get().accept(this);
         _tab--;
     }
 
-
-    override void visit(RawNode node)
-    {
+    override void visit(RawNode node) {
         import std.array : replace;
+
         print("Raw block: \"%s\"".fmt(node.raw.replace("\n", "\\n").replace(" ", ".")));
     }
 
-
-    override void visit(ExprNode node)
-    {
+    override void visit(ExprNode node) {
         print("Expression block:");
         _tab++;
-        node.expr.accept(this);
+        node.expr.get().accept(this);
         _tab--;
     }
 
-
-    override void visit(InlineIfNode node)
-    {
+    override void visit(InlineIfNode node) {
         print("Inline If:");
 
         _tab++;
 
         if (node.cond.isNull)
             print("If: NONE");
-        else
-        {
+        else {
             print("If:");
             _tab++;
-            node.cond.accept(this);
+            node.cond.get().accept(this);
             _tab--;
         }
-        
+
         print("Expression:");
         _tab++;
-        node.expr.accept(this);
+        node.expr.get().accept(this);
         _tab--;
 
         if (node.other.isNull)
             print("Else: nil");
-        else
-        {
+        else {
             print("Else:");
             _tab++;
-            node.other.accept(this);
+            node.other.get().accept(this);
             _tab--;
         }
 
         _tab--;
     }
 
-
-    override void visit(BinOpNode node)
-    {
+    override void visit(BinOpNode node) {
         print("BinaryOp: %s".fmt(node.op));
         _tab++;
         node.lhs.accept(this);
@@ -148,42 +126,31 @@ class Printer : NullVisitor
         _tab--;
     }
 
-
-    override void visit(UnaryOpNode node)
-    {
+    override void visit(UnaryOpNode node) {
         print("UnaryOp: %s".fmt(node.op));
         _tab++;
         node.expr.accept(this);
         _tab--;
     }
 
-
-    override void visit(NumNode node)
-    {
+    override void visit(NumNode node) {
         if (node.type == NumNode.Type.Integer)
             print("Integer: %d".fmt(node.data._integer));
         else
             print("Float: %f".fmt(node.data._float));
     }
 
-
-    override void visit(BooleanNode node)
-    {
+    override void visit(BooleanNode node) {
         print("Bool: %s".fmt(node.boolean));
     }
 
-
-    override void visit(NilNode node)
-    {
+    override void visit(NilNode node) {
         print("Nil");
     }
 
-
-    override void visit(IdentNode node)
-    {
+    override void visit(IdentNode node) {
         print("Ident: '%s'".fmt(node.name));
-        if (node.subIdents.length)
-        {
+        if (node.subIdents.length) {
             print("Sub idents:");
             _tab++;
             foreach (id; node.subIdents)
@@ -192,12 +159,9 @@ class Printer : NullVisitor
         }
     }
 
-
-    override void visit(AssignableNode node)
-    {
+    override void visit(AssignableNode node) {
         print("Assignable: %s".fmt(node.name));
-        if (node.subIdents.length)
-        {
+        if (node.subIdents.length) {
             _tab++;
             print("Sub idents:");
             _tab++;
@@ -208,15 +172,11 @@ class Printer : NullVisitor
         }
     }
 
-
-    override void visit(StringNode node)
-    {
+    override void visit(StringNode node) {
         print("String: %s".fmt(node.str));
     }
 
-
-    override void visit(ListNode node)
-    {
+    override void visit(ListNode node) {
         print("List:");
         _tab++;
         foreach (l; node.list)
@@ -224,13 +184,10 @@ class Printer : NullVisitor
         _tab--;
     }
 
-
-    override void visit(DictNode node)
-    {
+    override void visit(DictNode node) {
         print("Dict:");
         _tab++;
-        foreach (key, value; node.dict)
-        {
+        foreach (key, value; node.dict) {
             print("Key: %s".fmt(key));
             print("Value:");
             _tab++;
@@ -240,9 +197,7 @@ class Printer : NullVisitor
         _tab--;
     }
 
-
-    override void visit(IfNode node)
-    {
+    override void visit(IfNode node) {
         print("If:");
         _tab++;
 
@@ -256,8 +211,7 @@ class Printer : NullVisitor
         node.then.accept(this);
         _tab--;
 
-        if (node.other)
-        {
+        if (node.other) {
             print("Else:");
             _tab++;
             node.other.accept(this);
@@ -268,9 +222,7 @@ class Printer : NullVisitor
         _tab--;
     }
 
-
-    override void visit(ForNode node)
-    {
+    override void visit(ForNode node) {
         print("For:");
         _tab++;
 
@@ -282,30 +234,27 @@ class Printer : NullVisitor
 
         print("Iterable:");
         _tab++;
-        node.iterable.accept(this);
+        node.iterable.get().accept(this);
         _tab--;
 
         print("Block:");
         _tab++;
-        node.block.accept(this);
+        node.block.get().accept(this);
         _tab--;
 
-        if (!node.cond.isNull)
-        {
+        if (!node.cond.isNull) {
             print("Condition:");
             _tab++;
-            node.cond.accept(this);
+            node.cond.get().accept(this);
             _tab--;
         }
         else
             print("Condition: NONE");
 
-
-        if (!node.other.isNull)
-        {
+        if (!node.other.isNull) {
             print("Else:");
             _tab++;
-            node.other.accept(this);
+            node.other.get().accept(this);
             _tab--;
         }
         else
@@ -316,9 +265,7 @@ class Printer : NullVisitor
         _tab--;
     }
 
-
-    override void visit(SetNode node)
-    {
+    override void visit(SetNode node) {
         print("Set:");
         _tab++;
 
@@ -336,27 +283,22 @@ class Printer : NullVisitor
         _tab--;
     }
 
-
-    override void visit(MacroNode node)
-    {
+    override void visit(MacroNode node) {
         print("Macro: '%s'".fmt(node.name));
 
         _tab++;
         if (!node.args.length)
             print("Args: NONE");
-        else
-        {
+        else {
             print("Args:");
             _tab++;
-            foreach(arg; node.args)
-            {
+            foreach (arg; node.args) {
                 print("Name: %s".fmt(arg.name));
-                if (!arg.defaultExpr.isNull)
-                {
+                if (!arg.defaultExpr.isNull) {
                     _tab++;
                     print("Default:");
                     _tab++;
-                    arg.defaultExpr.accept(this);
+                    arg.defaultExpr.get().accept(this);
                     _tab--;
                     _tab--;
                 }
@@ -366,7 +308,7 @@ class Printer : NullVisitor
 
         print("Body:");
         _tab++;
-        node.block.accept(this);
+        node.block.get().accept(this);
         _tab--;
 
         _tab--;
@@ -374,28 +316,23 @@ class Printer : NullVisitor
         print("Return: %s".fmt(node.isReturn));
     }
 
-
-    override void visit(CallNode node)
-    {
+    override void visit(CallNode node) {
         print("Call: '%s'".fmt(node.macroName));
 
         _tab++;
 
         if (!node.formArgs.length)
             print("Formal args: NONE");
-        else
-        {
+        else {
             print("Formal args:");
             _tab++;
-            foreach(arg; node.formArgs)
-            {
+            foreach (arg; node.formArgs) {
                 print("Name: %s".fmt(arg.name));
-                if (!arg.defaultExpr.isNull)
-                {
+                if (!arg.defaultExpr.isNull) {
                     _tab++;
                     print("Default:");
                     _tab++;
-                    arg.defaultExpr.accept(this);
+                    arg.defaultExpr.get().accept(this);
                     _tab--;
                     _tab--;
                 }
@@ -405,61 +342,54 @@ class Printer : NullVisitor
 
         if (node.factArgs.isNull)
             print("Fact args: NONE");
-        else
-        {
+        else {
             print("Fact args:");
             _tab++;
-            node.factArgs.accept(this);
+            node.factArgs.get().accept(this);
             _tab--;
         }
 
         print("Body:");
         _tab++;
-        node.block.accept(this);
+        node.block.get().accept(this);
         _tab--;
 
         _tab--;
     }
 
-
-    override void visit(FilterBlockNode node)
-    {
+    override void visit(FilterBlockNode node) {
         print("Filter: '%s'".fmt(node.filterName));
 
         _tab++;
 
         if (node.args.isNull)
             print("Args: NONE");
-        else
-        {
+        else {
             print("Args:");
             _tab++;
-            node.args.accept(this);
+            node.args.get().accept(this);
             _tab--;
         }
 
         print("Body:");
         _tab++;
-        node.block.accept(this);
+        node.block.get().accept(this);
         _tab--;
 
         _tab--;
     }
 
-
-    override void visit(ImportNode node)
-    {
+    override void visit(ImportNode node) {
         print("Import: '%s'".fmt(node.fileName));
 
         _tab++;
 
         if (!node.macrosNames.length)
             print("Macros: all");
-        else
-        {
+        else {
             print("Macros:");
             _tab++;
-            foreach(name; node.macrosNames)
+            foreach (name; node.macrosNames)
                 print("%s -> %s".fmt(name.was, name.become));
             _tab--;
         }
@@ -467,7 +397,7 @@ class Printer : NullVisitor
         if (node.tmplBlock.isNull)
             print("Block: Missing");
         else
-            print("Block: %s children".fmt(node.tmplBlock.stmt.children.length));
+            print("Block: %s children".fmt(node.tmplBlock.get().stmt.get().children.length));
 
         if (node.withContext)
             print("Context: with");
@@ -477,9 +407,7 @@ class Printer : NullVisitor
         _tab--;
     }
 
-
-    override void visit(IncludeNode node)
-    {
+    override void visit(IncludeNode node) {
         print("Include: '%s'".fmt(node.fileName));
 
         _tab++;
@@ -487,7 +415,7 @@ class Printer : NullVisitor
         if (node.tmplBlock.isNull)
             print("Block: Missing");
         else
-            print("Block: %s children".fmt(node.tmplBlock.stmt.children.length));
+            print("Block: %s children".fmt(node.tmplBlock.get().stmt.get().children.length));
 
         if (node.withContext)
             print("Context: with");
@@ -497,9 +425,7 @@ class Printer : NullVisitor
         _tab--;
     }
 
-
-    override void visit(ExtendsNode node)
-    {
+    override void visit(ExtendsNode node) {
         print("Extends: '%s'".fmt(node.fileName));
 
         _tab++;
@@ -507,18 +433,15 @@ class Printer : NullVisitor
         if (node.tmplBlock.isNull)
             print("Block: Missing");
         else
-            print("Block: %s children".fmt(node.tmplBlock.stmt.children.length));
+            print("Block: %s children".fmt(node.tmplBlock.get().stmt.get().children.length));
 
         _tab--;
     }
 
-
 protected:
 
-
-    void print(string str)
-    {
-        foreach(i; 0 .. _tab)
+    void print(string str) {
+        foreach (i; 0 .. _tab)
             w("-   ");
         wl(str);
     }
